@@ -1,0 +1,70 @@
+{
+  "name": "wpclone-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-02-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "SITE_URL": "https://example.com",
+    "API_URL": "https://api.example.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wpclone-db",
+      "database_id": "<REPLACE_WITH_D1_DATABASE_ID>",
+      "migrations_dir": "../../packages/db/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "wpclone-media"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "<REPLACE_WITH_KV_NAMESPACE_ID>"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RATE_LIMITER",
+        "class_name": "RateLimiterDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RateLimiterDO"]
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "MAIL_QUEUE",
+        "queue": "wpclone-mail"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "wpclone-mail",
+        "max_batch_size": 10,
+        "max_retries": 3
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "name": "backup-workflow",
+      "binding": "BACKUP_WORKFLOW",
+      "class_name": "BackupWorkflow"
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
+}

@@ -1,0 +1,216 @@
+---
+import type { SeoMetaOutput } from '@wpclone/seo';
+import { apiJson } from '../lib/api';
+
+interface MenuItem {
+  id: string;
+  label: string;
+  url: string;
+}
+
+interface Props {
+  seo: SeoMetaOutput;
+  siteName: string;
+  menuItems?: MenuItem[];
+  jsonLd?: unknown[];
+}
+
+const { seo, siteName, menuItems = [], jsonLd = [] } = Astro.props;
+
+const env = Astro.locals.runtime?.env;
+const optRes = await apiJson<{ options: Record<string, unknown> }>(env, '/api/settings/options');
+const themeId = String(optRes?.options?.active_theme ?? 'twentytwentyfive');
+
+const THEMES: Record<
+  string,
+  {
+    scheme: string;
+    bg: string;
+    surface: string;
+    text: string;
+    muted: string;
+    border: string;
+    headerBg: string;
+    headerText: string;
+    accent: string;
+    font: string;
+  }
+> = {
+  twentytwentyfive: {
+    scheme: 'light',
+    bg: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#475569',
+    border: '#e2e8f0',
+    headerBg: '#ffffff',
+    headerText: '#0f172a',
+    accent: '#2271b1',
+    font: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  },
+  midnight: {
+    scheme: 'dark',
+    bg: '#0b0f17',
+    surface: '#0f172a',
+    text: '#e2e8f0',
+    muted: '#94a3b8',
+    border: '#1e293b',
+    headerBg: '#0f172a',
+    headerText: '#ffffff',
+    accent: '#818cf8',
+    font: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  },
+  'minimal-paper': {
+    scheme: 'light',
+    bg: '#faf8f5',
+    surface: '#f3efe8',
+    text: '#1c1917',
+    muted: '#57534e',
+    border: '#e7e5e4',
+    headerBg: '#faf8f5',
+    headerText: '#1c1917',
+    accent: '#b45309',
+    font: 'Georgia, Cambria, "Times New Roman", Times, serif',
+  },
+  'forest-emerald': {
+    scheme: 'light',
+    bg: '#f8fafc',
+    surface: '#ffffff',
+    text: '#0f172a',
+    muted: '#475569',
+    border: '#d1fae5',
+    headerBg: '#064e3b',
+    headerText: '#ffffff',
+    accent: '#059669',
+    font: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  },
+};
+
+const theme = THEMES[themeId] ?? THEMES.twentytwentyfive!;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{seo.title}</title>
+    {seo.description && <meta name="description" content={seo.description} />}
+    {seo.canonicalUrl && <link rel="canonical" href={seo.canonicalUrl} />}
+    <meta name="robots" content={seo.robots} />
+    <meta property="og:title" content={seo.ogTitle} />
+    {seo.ogDescription && <meta property="og:description" content={seo.ogDescription} />}
+    {seo.ogImageUrl && <meta property="og:image" content={seo.ogImageUrl} />}
+    <meta name="twitter:card" content={seo.twitterCard} />
+    {jsonLd.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+    <style define:vars={{
+      bg: theme.bg,
+      surface: theme.surface,
+      text: theme.text,
+      muted: theme.muted,
+      border: theme.border,
+      headerBg: theme.headerBg,
+      headerText: theme.headerText,
+      accent: theme.accent,
+      font: theme.font,
+      scheme: theme.scheme,
+    }}>
+      :root {
+        color-scheme: var(--scheme);
+        font-family: var(--font);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+      a { color: var(--accent); }
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      header.site-header {
+        border-bottom: 1px solid var(--border);
+        background: var(--headerBg);
+        color: var(--headerText);
+      }
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 0;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--headerText);
+        text-decoration: none;
+      }
+      nav.primary-nav {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      nav.primary-nav a {
+        color: var(--headerText);
+        opacity: 0.85;
+        text-decoration: none;
+        font-size: 0.92rem;
+      }
+      nav.primary-nav a:hover { opacity: 1; }
+      main.site-main {
+        padding: 2.5rem 0;
+        min-height: 70vh;
+      }
+      main.site-main article {
+        background: var(--surface) !important;
+        border-color: var(--border) !important;
+        color: var(--text) !important;
+      }
+      main.site-main article h2 a {
+        color: var(--text) !important;
+      }
+      footer.site-footer {
+        border-top: 1px solid var(--border);
+        padding: 1.5rem 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand">{siteName}</a>
+        <nav class="primary-nav">
+          {menuItems.map((item) => (
+            <a href={item.url}>{item.label}</a>
+          ))}
+          <form action="/" method="get" style="display:flex;gap:0.4rem;">
+            <input
+              type="search"
+              name="q"
+              placeholder="Search..."
+              style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.65rem;border-radius:6px;font-size:0.85rem;"
+            />
+          </form>
+        </nav>
+      </div>
+    </header>
+    <main class="container site-main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        {siteName} · Theme: {themeId} · Powered by WordPress Clone (Cloudflare Stack)
+      </div>
+    </footer>
+  </body>
+</html>

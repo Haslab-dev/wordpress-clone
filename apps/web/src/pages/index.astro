@@ -1,0 +1,81 @@
+---
+import { buildOrganizationSchema, buildSeoMeta, buildWebSiteSchema } from '@wpclone/seo';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { apiJson } from '../lib/api';
+
+const env = Astro.locals.runtime?.env;
+const q = Astro.url.searchParams.get('q')?.trim() ?? '';
+
+interface SiteInfo { id: string; name: string; domain: string }
+interface MenuRes { items: Array<{ id: string; label: string; url: string }> }
+interface ContentItem {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  type: string;
+  publishedAt: number | null;
+}
+
+const [site, menu, postsRes] = await Promise.all([
+  apiJson<SiteInfo>(env, '/api/site'),
+  apiJson<MenuRes>(env, '/api/menus/primary'),
+  apiJson<{ items: ContentItem[] }>(
+    env,
+    `/api/contents?type=post&status=published&limit=20${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+  ),
+]);
+
+const siteName = site?.name ?? 'WordPress Clone';
+const siteUrl = env?.SITE_URL ?? Astro.url.origin;
+const seo = buildSeoMeta({
+  title: q ? `Search: ${q}` : 'Home',
+  siteName,
+  description: `Latest posts and pages from ${siteName}`,
+  canonicalUrl: siteUrl,
+});
+const posts = postsRes?.items ?? [];
+---
+
+<BaseLayout
+  seo={seo}
+  siteName={siteName}
+  menuItems={menu?.items ?? []}
+  jsonLd={[
+    buildOrganizationSchema({ name: siteName, url: siteUrl }),
+    buildWebSiteSchema({ name: siteName, url: siteUrl }),
+  ]}
+>
+  <section style="margin-bottom:2rem;">
+    <h1 style="margin:0 0 0.5rem;font-size:2rem;">
+      {q ? `Search results for "${q}"` : siteName}
+    </h1>
+    <p style="color:#94a3b8;margin:0;">
+      Edge SSR with Astro on Cloudflare Workers, D1 FTS5, and zero-JS Page Builder output.
+    </p>
+  </section>
+
+  {posts.length === 0 ? (
+    <div style="padding:2rem;border:1px solid #1e293b;border-radius:12px;background:#0f172a;">
+      <p style="margin:0;color:#94a3b8;">
+        {q ? 'No matching posts found.' : 'No published posts yet. Create your first post in the Admin Dashboard!'}
+      </p>
+    </div>
+  ) : (
+    <div style="display:grid;gap:1.25rem;">
+      {posts.map((post) => (
+        <article style="padding:1.5rem;border:1px solid #1e293b;border-radius:12px;background:#0f172a;">
+          <h2 style="margin:0 0 0.5rem;font-size:1.35rem;">
+            <a href={`/${post.slug}`} style="color:#f8fafc;text-decoration:none;">
+              {post.title}
+            </a>
+          </h2>
+          {post.excerpt && <p style="margin:0 0 0.75rem;color:#94a3b8;">{post.excerpt}</p>}
+          <a href={`/${post.slug}`} style="font-size:0.875rem;font-weight:600;">
+            Read more →
+          </a>
+        </article>
+      ))}
+    </div>
+  )}
+</BaseLayout>

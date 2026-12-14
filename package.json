@@ -1,0 +1,24 @@
+{
+  "name": "wordpress-clone",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare-first modern WordPress clone with full core and top 10+ plugin parity (no PHP, no Next.js)",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "bun --filter @wpclone/db db:generate",
+    "db:migrate:local": "bun --filter @wpclone/api db:migrate:local"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
+  }
+}
