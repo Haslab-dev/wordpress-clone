@@ -5,8 +5,8 @@ node_modules/
 # Build outputs
 dist/
 build/
-.astro/
-.turbo/
+public/admin/
+public/web-assets/
 .wrangler/
 
 # Environment variables
