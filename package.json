@@ -14,7 +14,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p admin/tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "deploy": "bun run build:admin && bun run build:web && wrangler deploy"
+    "deploy": "bun run build:admin && bun run build:web && wrangler deploy",
+    "build:go": "bun run build:admin && bun run build:web && cd adapters/go && go build -o ../../dist/wpclone-go .",
+    "dev:go": "bun run build:go && WPCLONE_PUBLIC_DIR=./public WPCLONE_MIGRATIONS_DIR=./src/db/migrations ./dist/wpclone-go",
+    "build:rust": "bun run build:admin && bun run build:web && cd adapters/rust && cargo build --release",
+    "dev:rust": "bun run build:rust && WPCLONE_PUBLIC_DIR=./public WPCLONE_MIGRATIONS_DIR=./src/db/migrations ./adapters/rust/target/release/wpclone-rust"
   },
   "dependencies": {
     "@puckeditor/core": "^0.24.3",

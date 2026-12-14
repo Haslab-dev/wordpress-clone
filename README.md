@@ -23,16 +23,28 @@ Modern WordPress alternative dibangun dengan **Full Hono** (1 Cloudflare Worker 
 9. **UpdraftPlus** → `src/modules/backup`
 10. **All-in-One WP Migration** → `src/modules/migration`
 
-## Quick Start (Bun + Wrangler)
+## Quick Start
+
+### 1. Cloudflare Edge Engine (Full Hono — Default)
 ```bash
 bun install
 bun run db:migrate:local
-bun run build:admin
 bun run dev
 ```
-Akses semuanya di **1 port**:
-- Public SSR: `http://localhost:8787/`
-- Admin Dashboard: `http://localhost:8787/admin/`
+
+### 2. VPS Engine — Go Fiber (`adapters/go`)
+```bash
+bun run dev:go
+```
+
+### 3. VPS Engine — Rust Axum (`adapters/rust`)
+```bash
+bun run dev:rust
+```
+
+Semua engine menyajikan kontrak yang sama di **1 port** (`:8787`):
+- Public SSR (SEO + Alpine.js): `http://localhost:8787/`
+- Admin Dashboard (React + TipTap + Puck): `http://localhost:8787/admin/`
 - API Health: `http://localhost:8787/api/health`
 
 Lihat [PLAN.md](./PLAN.md) untuk arsitektur lengkap, skema D1, dan roadmap Phase 0–6.
