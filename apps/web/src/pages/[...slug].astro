@@ -1,5 +1,6 @@
 ---
 import { renderBuilderToHtml } from '@wpclone/builder';
+import { renderFormHtml, type FormDefinition } from '@wpclone/forms';
 import { buildArticleSchema, buildBreadcrumbSchema, buildSeoMeta } from '@wpclone/seo';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { apiFetch, apiJson } from '../lib/api';
@@ -102,10 +103,39 @@ const seo = buildSeoMeta({
   twitterCard: data?.seo?.twitterCard,
 });
 
-const renderedHtml =
+let renderedHtml =
   item?.editorMode === 'builder' && item.builderJson
     ? renderBuilderToHtml(item.builderJson, { posts: recentPosts?.items ?? [] })
     : item?.bodyHtml ?? '';
+
+// Resolve [form id="..."] shortcodes and FormEmbed blocks to live HTML forms
+const formMatches = [...renderedHtml.matchAll(/\[form\s+id=["']([^"']+)["']\s*\]/g)];
+if (formMatches.length > 0) {
+  const uniqueIds = Array.from(new Set(formMatches.map((m) => m[1]).filter(Boolean))) as string[];
+  const formMap = new Map<string, FormDefinition>();
+  await Promise.all(
+    uniqueIds.map(async (fId) => {
+      const fRes = await apiJson<{ item: FormDefinition }>(
+        env,
+        `/api/forms/${encodeURIComponent(fId)}`,
+      );
+      if (fRes?.item) formMap.set(fId, fRes.item);
+    }),
+  );
+  renderedHtml = renderedHtml.replace(
+    /(?:<div[^>]*class="wpc-form-embed"[^>]*>)?\[form\s+id=["']([^"']+)["']\s*\](?:<\/div>)?/g,
+    (_full, fId: string) => {
+      const formDef = formMap.get(fId);
+      if (!formDef) return `<p><em>Form "${fId}" not found.</em></p>`;
+      return renderFormHtml(formDef, {
+        turnstileSiteKey: env?.TURNSTILE_SITE_KEY,
+        redirectUrl: rawPath,
+      });
+    },
+  );
+}
+
+const formSubmitted = Astro.url.searchParams.get('submitted') === '1';
 ---
 
 <BaseLayout
@@ -148,6 +178,12 @@ const renderedHtml =
             </time>
           )}
         </header>
+      )}
+
+      {formSubmitted && (
+        <div style="padding:0.75rem 1rem;border-radius:8px;background:#dcfce7;color:#166534;margin-bottom:1rem;font-weight:600;">
+          Form submitted successfully!
+        </div>
       )}
 
       <div set:html={renderedHtml} />

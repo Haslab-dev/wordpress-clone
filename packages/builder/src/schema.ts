@@ -28,4 +28,5 @@ export interface BuilderRenderContext {
     excerpt?: string;
     publishedAt?: number | null;
   }>;
+  renderForm?: (formId: string) => string;
 }

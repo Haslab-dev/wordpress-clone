@@ -14,6 +14,7 @@
     "@wpclone/builder": "workspace:*",
     "@wpclone/cache": "workspace:*",
     "@wpclone/cf": "workspace:*",
+    "@wpclone/forms": "workspace:*",
     "@wpclone/seo": "workspace:*",
     "astro": "^5.2.0"
   },

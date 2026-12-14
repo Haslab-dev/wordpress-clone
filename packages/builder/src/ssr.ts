@@ -92,8 +92,11 @@ function renderBlock(item: BuilderBlockItem, ctx: BuilderRenderContext): string 
         )
         .join('')}</div>`;
     }
-    case 'FormEmbed':
-      return `<div class="wpc-form-embed" data-form-id="${esc(p.formId || 'contact')}" style="border:1px dashed #334155;border-radius:8px;padding:1rem;margin:0 0 1rem;">Form Embed: <code>${esc(p.formId || 'contact')}</code></div>`;
+    case 'FormEmbed': {
+      const formId = String(p.formId || 'contact');
+      if (ctx.renderForm) return ctx.renderForm(formId);
+      return `<div class="wpc-form-embed" data-form-id="${esc(formId)}">[form id="${esc(formId)}"]</div>`;
+    }
     case 'ProductGrid':
       return `<div class="wpc-product-grid" data-category="${esc(p.category || 'all')}" style="border:1px dashed #334155;border-radius:8px;padding:1rem;margin:0 0 1rem;">Product Grid (limit: ${Number(p.limit || 4)})</div>`;
     default:

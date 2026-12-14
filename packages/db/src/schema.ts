@@ -415,3 +415,52 @@ export const emailLogs = sqliteTable(
     index('email_logs_status_idx').on(table.status),
   ],
 );
+
+// -----------------------------------------------------------------------------
+// 11. Forms (Phase 4 — Contact Form 7 & WPForms Parity)
+// -----------------------------------------------------------------------------
+
+export const forms = sqliteTable(
+  'forms',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    fieldsJson: text('fields_json').notNull().default('[]'),
+    settingsJson: text('settings_json').notNull().default('{}'),
+    notifyEmail: text('notify_email').notNull().default(''),
+    webhookUrl: text('webhook_url').notNull().default(''),
+    status: text('status', { enum: ['active', 'inactive'] })
+      .notNull()
+      .default('active'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('forms_site_slug_uidx').on(table.siteId, table.slug),
+  ],
+);
+
+export const formSubmissions = sqliteTable(
+  'form_submissions',
+  {
+    id: text('id').primaryKey(),
+    formId: text('form_id')
+      .notNull()
+      .references(() => forms.id, { onDelete: 'cascade' }),
+    dataJson: text('data_json').notNull(),
+    filesJson: text('files_json').notNull().default('[]'),
+    ipHash: text('ip_hash').notNull().default(''),
+    userAgent: text('user_agent').notNull().default(''),
+    status: text('status', { enum: ['new', 'read', 'spam'] })
+      .notNull()
+      .default('new'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('form_submissions_form_created_idx').on(table.formId, table.createdAt),
+  ],
+);
