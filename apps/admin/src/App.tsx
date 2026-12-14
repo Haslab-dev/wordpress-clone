@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  Archive,
+  ArrowLeftRight,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
@@ -27,6 +29,7 @@ import { CommercePanel } from './components/CommercePanel';
 import { ContentEditor } from './components/ContentEditor';
 import { FormsPanel } from './components/FormsPanel';
 import { CachePanel, MailerPanel, SecurityPanel } from './components/Phase3Panels';
+import { BackupPanel, MigrationPanel } from './components/Phase6Panels';
 import { API_BASE, apiRequest, getToken, setToken } from './lib/api';
 
 interface UserInfo {
@@ -60,6 +63,8 @@ const NAV_ITEMS = [
   { id: 'cache', label: 'Edge Cache', icon: Flame },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'mailer', label: 'Mail SMTP', icon: Mail },
+  { id: 'backup', label: 'Backup', icon: Archive },
+  { id: 'migration', label: 'Migration', icon: ArrowLeftRight },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
@@ -72,8 +77,8 @@ const PARITY_PLUGINS = [
   { name: 'WP Mail SMTP (Queues)', pkg: '@wpclone/mailer', status: 'Active', phase: 'Phase 3' },
   { name: 'Contact Form 7 & WPForms', pkg: '@wpclone/forms', status: 'Active', phase: 'Phase 4' },
   { name: 'WooCommerce', pkg: '@wpclone/commerce', status: 'Active', phase: 'Phase 5' },
-  { name: 'UpdraftPlus Backup', pkg: '@wpclone/backup', status: 'Planned', phase: 'Phase 6' },
-  { name: 'All-in-One WP Migration', pkg: '@wpclone/migration', status: 'Planned', phase: 'Phase 6' },
+  { name: 'UpdraftPlus Backup', pkg: '@wpclone/backup', status: 'Active', phase: 'Phase 6' },
+  { name: 'All-in-One WP Migration', pkg: '@wpclone/migration', status: 'Active', phase: 'Phase 6' },
 ];
 
 const WEB_THEMES = [
@@ -988,6 +993,10 @@ export function App() {
             <SecurityPanel />
           ) : activeNav === 'mailer' ? (
             <MailerPanel />
+          ) : activeNav === 'backup' ? (
+            <BackupPanel />
+          ) : activeNav === 'migration' ? (
+            <MigrationPanel />
           ) : activeNav === 'users' ? (
             <div className="space-y-4">
               <h1 className="text-2xl font-normal">Users</h1>

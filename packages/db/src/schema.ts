@@ -606,3 +606,31 @@ export const orderItems = sqliteTable(
   },
   (table) => [index('order_items_order_idx').on(table.orderId)],
 );
+
+// -----------------------------------------------------------------------------
+// 13. Backups (Phase 6 — UpdraftPlus Parity)
+// -----------------------------------------------------------------------------
+
+export const backups = sqliteTable(
+  'backups',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    r2Key: text('r2_key').notNull(),
+    triggerType: text('trigger_type', { enum: ['manual', 'cron'] })
+      .notNull()
+      .default('manual'),
+    status: text('status', { enum: ['running', 'completed', 'failed'] })
+      .notNull()
+      .default('running'),
+    sizeBytes: integer('size_bytes').notNull().default(0),
+    tablesCount: integer('tables_count').notNull().default(0),
+    mediaCount: integer('media_count').notNull().default(0),
+    errorMessage: text('error_message'),
+    createdAt: integer('created_at').notNull(),
+    completedAt: integer('completed_at'),
+  },
+  (table) => [index('backups_site_created_idx').on(table.siteId, table.createdAt)],
+);

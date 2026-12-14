@@ -6,6 +6,7 @@ import {
 } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { runSiteBackup } from '@wpclone/backup';
 import { bumpCacheEpoch } from '@wpclone/cache';
 import type { BackupWorkflowParams, Env, MailQueueMessage } from '@wpclone/cf';
 import { hooks } from '@wpclone/core';
@@ -14,6 +15,7 @@ import { processEmailBatch } from '@wpclone/mailer';
 import { isIpBlocked } from '@wpclone/security';
 import { authMiddleware, type AppVariables } from './middleware/auth';
 import { authRoutes } from './routes/auth';
+import { backupRoutes } from './routes/backup';
 import { cacheRoutes } from './routes/cache';
 import { commentRoutes } from './routes/comments';
 import { commerceRoutes } from './routes/commerce';
@@ -22,6 +24,7 @@ import { formRoutes } from './routes/forms';
 import { mailerRoutes } from './routes/mailer';
 import { mediaRoutes } from './routes/media';
 import { menuRoutes } from './routes/menus';
+import { migrationRoutes } from './routes/migration';
 import { securityRoutes } from './routes/security';
 import { seoRoutes } from './routes/seo';
 import { settingsRoutes } from './routes/settings';
@@ -69,12 +72,16 @@ export class RateLimiterDO extends DurableObject<Env> {
 }
 
 /**
- * Durable Workflow stub for scheduled site backups to R2 (UpdraftPlus parity).
+ * Durable Workflow for scheduled site backups to R2 (UpdraftPlus parity).
  */
 export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupWorkflowParams> {
   override async run(event: WorkflowEvent<BackupWorkflowParams>, step: WorkflowStep) {
-    await step.do('record-backup-start', async () => {
-      return { backupId: event.payload.backupId, startedAt: Date.now() };
+    await step.do('export-and-upload-backup', async () => {
+      return runSiteBackup(this.env, {
+        backupId: event.payload.backupId,
+        siteId: event.payload.siteId,
+        trigger: event.payload.trigger,
+      });
     });
   }
 }
@@ -203,9 +210,11 @@ app.route('/api/menus', menuRoutes);
 app.route('/api/comments', commentRoutes);
 app.route('/api/settings', settingsRoutes);
 app.route('/api/seo', seoRoutes);
+app.route('/api/backup', backupRoutes);
 app.route('/api/cache', cacheRoutes);
 app.route('/api/commerce', commerceRoutes);
 app.route('/api/forms', formRoutes);
+app.route('/api/migration', migrationRoutes);
 app.route('/api/security', securityRoutes);
 app.route('/api/mailer', mailerRoutes);
 app.route('/', seoRoutes);

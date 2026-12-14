@@ -36,6 +36,7 @@
       "name": "@wpclone/api",
       "version": "0.1.0",
       "dependencies": {
+        "@wpclone/backup": "workspace:*",
         "@wpclone/cache": "workspace:*",
         "@wpclone/cf": "workspace:*",
         "@wpclone/commerce": "workspace:*",
@@ -43,6 +44,7 @@
         "@wpclone/db": "workspace:*",
         "@wpclone/forms": "workspace:*",
         "@wpclone/mailer": "workspace:*",
+        "@wpclone/migration": "workspace:*",
         "@wpclone/security": "workspace:*",
         "@wpclone/seo": "workspace:*",
         "hono": "^4.7.0",
@@ -71,6 +73,19 @@
         "@cloudflare/workers-types": "^4.20250214.0",
         "typescript": "^5.7.0",
         "wrangler": "^4.40.2",
+      },
+    },
+    "packages/backup": {
+      "name": "@wpclone/backup",
+      "version": "0.1.0",
+      "dependencies": {
+        "@wpclone/cf": "workspace:*",
+        "@wpclone/core": "workspace:*",
+        "@wpclone/db": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
       },
     },
     "packages/builder": {
@@ -178,6 +193,20 @@
       "name": "@wpclone/mailer",
       "version": "0.1.0",
       "dependencies": {
+        "@wpclone/cf": "workspace:*",
+        "@wpclone/core": "workspace:*",
+        "@wpclone/db": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/migration": {
+      "name": "@wpclone/migration",
+      "version": "0.1.0",
+      "dependencies": {
+        "@wpclone/backup": "workspace:*",
         "@wpclone/cf": "workspace:*",
         "@wpclone/core": "workspace:*",
         "@wpclone/db": "workspace:*",
@@ -778,6 +807,8 @@
 
     "@wpclone/api": ["@wpclone/api@workspace:apps/api"],
 
+    "@wpclone/backup": ["@wpclone/backup@workspace:packages/backup"],
+
     "@wpclone/builder": ["@wpclone/builder@workspace:packages/builder"],
 
     "@wpclone/cache": ["@wpclone/cache@workspace:packages/cache"],
@@ -795,6 +826,8 @@
     "@wpclone/forms": ["@wpclone/forms@workspace:packages/forms"],
 
     "@wpclone/mailer": ["@wpclone/mailer@workspace:packages/mailer"],
+
+    "@wpclone/migration": ["@wpclone/migration@workspace:packages/migration"],
 
     "@wpclone/security": ["@wpclone/security@workspace:packages/security"],
 
