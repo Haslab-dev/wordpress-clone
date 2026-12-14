@@ -464,3 +464,145 @@ export const formSubmissions = sqliteTable(
     index('form_submissions_form_created_idx').on(table.formId, table.createdAt),
   ],
 );
+
+// -----------------------------------------------------------------------------
+// 12. E-Commerce (Phase 5 — WooCommerce Parity)
+// -----------------------------------------------------------------------------
+
+export const products = sqliteTable(
+  'products',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    productType: text('product_type', { enum: ['simple', 'variable', 'digital'] })
+      .notNull()
+      .default('simple'),
+    sku: text('sku').notNull().default(''),
+    priceCents: integer('price_cents').notNull().default(0),
+    salePriceCents: integer('sale_price_cents'),
+    stockQty: integer('stock_qty').notNull().default(0),
+    manageStock: integer('manage_stock', { mode: 'boolean' }).notNull().default(true),
+    digitalR2Key: text('digital_r2_key'),
+    featuredImageUrl: text('featured_image_url').notNull().default(''),
+    status: text('status', { enum: ['draft', 'published'] })
+      .notNull()
+      .default('published'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('products_site_slug_uidx').on(table.siteId, table.slug),
+  ],
+);
+
+export const productVariants = sqliteTable(
+  'product_variants',
+  {
+    id: text('id').primaryKey(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    sku: text('sku').notNull().default(''),
+    name: text('name').notNull(),
+    attributesJson: text('attributes_json').notNull().default('{}'),
+    priceCents: integer('price_cents').notNull().default(0),
+    stockQty: integer('stock_qty').notNull().default(0),
+  },
+  (table) => [index('product_variants_product_idx').on(table.productId)],
+);
+
+export const coupons = sqliteTable(
+  'coupons',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    discountType: text('discount_type', { enum: ['percent', 'fixed'] })
+      .notNull()
+      .default('percent'),
+    amount: integer('amount').notNull().default(0),
+    minOrderCents: integer('min_order_cents').notNull().default(0),
+    maxUses: integer('max_uses'),
+    usedCount: integer('used_count').notNull().default(0),
+    expiresAt: integer('expires_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('coupons_site_code_uidx').on(table.siteId, table.code)],
+);
+
+export const carts = sqliteTable(
+  'carts',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    itemsJson: text('items_json').notNull().default('[]'),
+    couponCode: text('coupon_code'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+);
+
+export const orders = sqliteTable(
+  'orders',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    orderNumber: text('order_number').notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    customerEmail: text('customer_email').notNull(),
+    customerName: text('customer_name').notNull(),
+    shippingAddressJson: text('shipping_address_json').notNull().default('{}'),
+    subtotalCents: integer('subtotal_cents').notNull().default(0),
+    discountCents: integer('discount_cents').notNull().default(0),
+    taxCents: integer('tax_cents').notNull().default(0),
+    shippingCents: integer('shipping_cents').notNull().default(0),
+    totalCents: integer('total_cents').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    paymentGateway: text('payment_gateway').notNull().default('manual'),
+    paymentRef: text('payment_ref'),
+    status: text('status', {
+      enum: ['pending', 'processing', 'completed', 'cancelled', 'refunded'],
+    })
+      .notNull()
+      .default('pending'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('orders_site_number_uidx').on(table.siteId, table.orderNumber),
+    index('orders_customer_email_idx').on(table.customerEmail),
+  ],
+);
+
+export const orderItems = sqliteTable(
+  'order_items',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    productId: text('product_id').references(() => products.id, {
+      onDelete: 'set null',
+    }),
+    variantId: text('variant_id').references(() => productVariants.id, {
+      onDelete: 'set null',
+    }),
+    name: text('name').notNull(),
+    sku: text('sku').notNull().default(''),
+    quantity: integer('quantity').notNull().default(1),
+    unitPriceCents: integer('unit_price_cents').notNull().default(0),
+    totalCents: integer('total_cents').notNull().default(0),
+  },
+  (table) => [index('order_items_order_idx').on(table.orderId)],
+);

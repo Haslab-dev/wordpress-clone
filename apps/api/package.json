@@ -12,6 +12,7 @@
   "dependencies": {
     "@wpclone/cache": "workspace:*",
     "@wpclone/cf": "workspace:*",
+    "@wpclone/commerce": "workspace:*",
     "@wpclone/core": "workspace:*",
     "@wpclone/db": "workspace:*",
     "@wpclone/forms": "workspace:*",

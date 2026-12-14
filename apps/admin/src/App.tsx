@@ -18,10 +18,12 @@ import {
   Search,
   Settings,
   Shield,
+  ShoppingCart,
   Trash2,
   Upload,
   Users,
 } from 'lucide-react';
+import { CommercePanel } from './components/CommercePanel';
 import { ContentEditor } from './components/ContentEditor';
 import { FormsPanel } from './components/FormsPanel';
 import { CachePanel, MailerPanel, SecurityPanel } from './components/Phase3Panels';
@@ -50,6 +52,7 @@ const NAV_ITEMS = [
   { id: 'pages', label: 'Pages', icon: FolderOpen },
   { id: 'comments', label: 'Comments', icon: MessageSquare },
   { id: 'forms', label: 'Forms', icon: ClipboardList },
+  { id: 'commerce', label: 'WooCommerce', icon: ShoppingCart },
   { id: 'menus', label: 'Appearance', icon: Paintbrush },
   { id: 'plugins', label: 'Plugins', icon: Plug },
   { id: 'users', label: 'Users', icon: Users },
@@ -68,7 +71,7 @@ const PARITY_PLUGINS = [
   { name: 'Wordfence Security', pkg: '@wpclone/security', status: 'Active', phase: 'Phase 3' },
   { name: 'WP Mail SMTP (Queues)', pkg: '@wpclone/mailer', status: 'Active', phase: 'Phase 3' },
   { name: 'Contact Form 7 & WPForms', pkg: '@wpclone/forms', status: 'Active', phase: 'Phase 4' },
-  { name: 'WooCommerce', pkg: '@wpclone/commerce', status: 'Planned', phase: 'Phase 5' },
+  { name: 'WooCommerce', pkg: '@wpclone/commerce', status: 'Active', phase: 'Phase 5' },
   { name: 'UpdraftPlus Backup', pkg: '@wpclone/backup', status: 'Planned', phase: 'Phase 6' },
   { name: 'All-in-One WP Migration', pkg: '@wpclone/migration', status: 'Planned', phase: 'Phase 6' },
 ];
@@ -977,6 +980,8 @@ export function App() {
             </div>
           ) : activeNav === 'forms' ? (
             <FormsPanel />
+          ) : activeNav === 'commerce' ? (
+            <CommercePanel />
           ) : activeNav === 'cache' ? (
             <CachePanel />
           ) : activeNav === 'security' ? (

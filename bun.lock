@@ -38,6 +38,7 @@
       "dependencies": {
         "@wpclone/cache": "workspace:*",
         "@wpclone/cf": "workspace:*",
+        "@wpclone/commerce": "workspace:*",
         "@wpclone/core": "workspace:*",
         "@wpclone/db": "workspace:*",
         "@wpclone/forms": "workspace:*",
@@ -60,6 +61,7 @@
         "@wpclone/builder": "workspace:*",
         "@wpclone/cache": "workspace:*",
         "@wpclone/cf": "workspace:*",
+        "@wpclone/commerce": "workspace:*",
         "@wpclone/forms": "workspace:*",
         "@wpclone/seo": "workspace:*",
         "astro": "^5.2.0",
@@ -99,6 +101,14 @@
     },
     "packages/cf": {
       "name": "@wpclone/cf",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/commerce": {
+      "name": "@wpclone/commerce",
       "version": "0.1.0",
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20250214.0",
@@ -773,6 +783,8 @@
     "@wpclone/cache": ["@wpclone/cache@workspace:packages/cache"],
 
     "@wpclone/cf": ["@wpclone/cf@workspace:packages/cf"],
+
+    "@wpclone/commerce": ["@wpclone/commerce@workspace:packages/commerce"],
 
     "@wpclone/core": ["@wpclone/core@workspace:packages/core"],
 
