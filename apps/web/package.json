@@ -12,6 +12,7 @@
   "dependencies": {
     "@astrojs/cloudflare": "^12.2.0",
     "@wpclone/builder": "workspace:*",
+    "@wpclone/cache": "workspace:*",
     "@wpclone/cf": "workspace:*",
     "@wpclone/seo": "workspace:*",
     "astro": "^5.2.0"

@@ -36,9 +36,12 @@
       "name": "@wpclone/api",
       "version": "0.1.0",
       "dependencies": {
+        "@wpclone/cache": "workspace:*",
         "@wpclone/cf": "workspace:*",
         "@wpclone/core": "workspace:*",
         "@wpclone/db": "workspace:*",
+        "@wpclone/mailer": "workspace:*",
+        "@wpclone/security": "workspace:*",
         "@wpclone/seo": "workspace:*",
         "hono": "^4.7.0",
       },
@@ -54,6 +57,7 @@
       "dependencies": {
         "@astrojs/cloudflare": "^12.2.0",
         "@wpclone/builder": "workspace:*",
+        "@wpclone/cache": "workspace:*",
         "@wpclone/cf": "workspace:*",
         "@wpclone/seo": "workspace:*",
         "astro": "^5.2.0",
@@ -81,6 +85,14 @@
       "peerDependencies": {
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+      },
+    },
+    "packages/cache": {
+      "name": "@wpclone/cache",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
       },
     },
     "packages/cf": {
@@ -141,6 +153,31 @@
       "peerDependencies": {
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+      },
+    },
+    "packages/mailer": {
+      "name": "@wpclone/mailer",
+      "version": "0.1.0",
+      "dependencies": {
+        "@wpclone/cf": "workspace:*",
+        "@wpclone/core": "workspace:*",
+        "@wpclone/db": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/security": {
+      "name": "@wpclone/security",
+      "version": "0.1.0",
+      "dependencies": {
+        "@wpclone/core": "workspace:*",
+        "@wpclone/db": "workspace:*",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250214.0",
+        "typescript": "^5.7.0",
       },
     },
     "packages/seo": {
@@ -724,6 +761,8 @@
 
     "@wpclone/builder": ["@wpclone/builder@workspace:packages/builder"],
 
+    "@wpclone/cache": ["@wpclone/cache@workspace:packages/cache"],
+
     "@wpclone/cf": ["@wpclone/cf@workspace:packages/cf"],
 
     "@wpclone/core": ["@wpclone/core@workspace:packages/core"],
@@ -731,6 +770,10 @@
     "@wpclone/db": ["@wpclone/db@workspace:packages/db"],
 
     "@wpclone/editor": ["@wpclone/editor@workspace:packages/editor"],
+
+    "@wpclone/mailer": ["@wpclone/mailer@workspace:packages/mailer"],
+
+    "@wpclone/security": ["@wpclone/security@workspace:packages/security"],
 
     "@wpclone/seo": ["@wpclone/seo@workspace:packages/seo"],
 

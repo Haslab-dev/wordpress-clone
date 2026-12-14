@@ -3,22 +3,26 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  Flame,
   FolderOpen,
   Globe,
   Image,
   LayoutDashboard,
   LogOut,
+  Mail,
   MessageSquare,
   Paintbrush,
   Plug,
   Plus,
   Search,
   Settings,
+  Shield,
   Trash2,
   Upload,
   Users,
 } from 'lucide-react';
 import { ContentEditor } from './components/ContentEditor';
+import { CachePanel, MailerPanel, SecurityPanel } from './components/Phase3Panels';
 import { API_BASE, apiRequest, getToken, setToken } from './lib/api';
 
 interface UserInfo {
@@ -47,6 +51,9 @@ const NAV_ITEMS = [
   { id: 'plugins', label: 'Plugins', icon: Plug },
   { id: 'users', label: 'Users', icon: Users },
   { id: 'seo', label: 'Yoast SEO', icon: Search },
+  { id: 'cache', label: 'Edge Cache', icon: Flame },
+  { id: 'security', label: 'Security', icon: Shield },
+  { id: 'mailer', label: 'Mail SMTP', icon: Mail },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
@@ -54,9 +61,9 @@ const PARITY_PLUGINS = [
   { name: 'Classic & Block Editor (TipTap)', pkg: '@wpclone/editor', status: 'Active', phase: 'Phase 1' },
   { name: 'Visual Page Builder (Puck)', pkg: '@wpclone/builder', status: 'Active', phase: 'Phase 2' },
   { name: 'Yoast SEO & Redirects', pkg: '@wpclone/seo', status: 'Active', phase: 'Phase 2' },
-  { name: 'LiteSpeed Edge Cache', pkg: '@wpclone/cache', status: 'Planned', phase: 'Phase 3' },
-  { name: 'Wordfence Security', pkg: '@wpclone/security', status: 'Planned', phase: 'Phase 3' },
-  { name: 'WP Mail SMTP (Queues)', pkg: '@wpclone/mailer', status: 'Planned', phase: 'Phase 3' },
+  { name: 'LiteSpeed Edge Cache', pkg: '@wpclone/cache', status: 'Active', phase: 'Phase 3' },
+  { name: 'Wordfence Security', pkg: '@wpclone/security', status: 'Active', phase: 'Phase 3' },
+  { name: 'WP Mail SMTP (Queues)', pkg: '@wpclone/mailer', status: 'Active', phase: 'Phase 3' },
   { name: 'Contact Form 7 & WPForms', pkg: '@wpclone/forms', status: 'Planned', phase: 'Phase 4' },
   { name: 'WooCommerce', pkg: '@wpclone/commerce', status: 'Planned', phase: 'Phase 5' },
   { name: 'UpdraftPlus Backup', pkg: '@wpclone/backup', status: 'Planned', phase: 'Phase 6' },
@@ -965,6 +972,12 @@ export function App() {
                 ))}
               </div>
             </div>
+          ) : activeNav === 'cache' ? (
+            <CachePanel />
+          ) : activeNav === 'security' ? (
+            <SecurityPanel />
+          ) : activeNav === 'mailer' ? (
+            <MailerPanel />
           ) : activeNav === 'users' ? (
             <div className="space-y-4">
               <h1 className="text-2xl font-normal">Users</h1>

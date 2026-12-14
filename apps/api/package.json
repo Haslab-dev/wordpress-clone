@@ -10,9 +10,12 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
+    "@wpclone/cache": "workspace:*",
     "@wpclone/cf": "workspace:*",
     "@wpclone/core": "workspace:*",
     "@wpclone/db": "workspace:*",
+    "@wpclone/mailer": "workspace:*",
+    "@wpclone/security": "workspace:*",
     "@wpclone/seo": "workspace:*",
     "hono": "^4.7.0"
   },

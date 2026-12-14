@@ -1,4 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
+import { matchEdgeCache, putEdgeCache, shouldBypassCache } from '@wpclone/cache';
+import { apiJson } from './lib/api';
 
 async function proxyResponse(res: Response): Promise<Response> {
   const headers = new Headers(res.headers);
@@ -74,5 +76,27 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return proxyResponse(await fetch(targetUrl, reqInit));
   }
 
-  return next();
+  // LiteSpeed-style Edge Full-Page Caching for public SSR routes
+  if (shouldBypassCache(context.request, context.url)) {
+    const res = await next();
+    const headers = new Headers(res.headers);
+    headers.set('X-WPClone-Cache', 'BYPASS');
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+  }
+
+  const cacheStatus = await apiJson<{ epoch: number }>(env, '/api/cache/status');
+  const epoch = cacheStatus?.epoch ?? 1;
+  const cacheKeyUrl = `${context.url.origin}${pathname}${search}${search ? '&' : '?'}_wpc_v=${epoch}`;
+
+  const cached = await matchEdgeCache(cacheKeyUrl);
+  if (cached) {
+    return cached;
+  }
+
+  const response = await next();
+  return putEdgeCache(cacheKeyUrl, response, 300);
 });

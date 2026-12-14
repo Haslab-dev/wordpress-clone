@@ -8,6 +8,7 @@ import {
   sha256Hex,
   verifyPassword,
 } from '@wpclone/core';
+import { logAuditEvent, verifyTotpCode, verifyTurnstile } from '@wpclone/security';
 import {
   contents,
   createDb,
@@ -158,9 +159,39 @@ authRoutes.get('/status', async (c) => {
 });
 
 authRoutes.post('/login', async (c) => {
-  const body = await c.req.json<{ identifier: string; password: string }>();
+  const body = await c.req.json<{
+    identifier: string;
+    password: string;
+    totpCode?: string;
+    turnstileToken?: string;
+  }>();
   if (!body.identifier || !body.password) {
     return c.json({ error: 'identifier and password are required' }, 400);
+  }
+
+  const ip = c.req.header('CF-Connecting-IP') ?? '127.0.0.1';
+  const siteId = c.get('siteId');
+
+  // 1. Turnstile verification
+  const turnstile = await verifyTurnstile(body.turnstileToken, c.env.TURNSTILE_SECRET, ip);
+  if (!turnstile.success) {
+    return c.json({ error: 'Turnstile verification failed' }, 403);
+  }
+
+  // 2. Durable Object brute-force rate limiting (max 10 attempts / 15 min)
+  const doId = c.env.RATE_LIMITER.idFromName(`login:${siteId}:${ip}`);
+  const limiter = c.env.RATE_LIMITER.get(doId);
+  const limitRes = await limiter.fetch('https://limiter.internal/check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ limit: 10, windowMs: 15 * 60 * 1000 }),
+  });
+  const limitData = (await limitRes.json()) as { allowed: boolean; retryAfterSec?: number };
+  if (!limitData.allowed) {
+    return c.json(
+      { error: `Too many login attempts. Try again in ${limitData.retryAfterSec ?? 60}s.` },
+      429,
+    );
   }
 
   const db = createDb(c.env.DB);
@@ -172,11 +203,32 @@ authRoutes.post('/login', async (c) => {
     .limit(1);
 
   if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
+    await logAuditEvent(db, {
+      siteId,
+      action: 'auth.login_failed',
+      targetType: 'user',
+      targetId: body.identifier.trim(),
+      ip,
+    });
     return c.json({ error: 'Invalid credentials' }, 401);
   }
   if (user.status !== 'active') {
     return c.json({ error: 'Account is not active' }, 403);
   }
+
+  // 3. 2FA TOTP verification if enabled on user
+  if (user.totpSecret) {
+    if (!body.totpCode) {
+      return c.json({ error: '2FA TOTP code required', requires2fa: true }, 401);
+    }
+    const totpValid = await verifyTotpCode(user.totpSecret, body.totpCode);
+    if (!totpValid) {
+      return c.json({ error: 'Invalid 2FA TOTP code', requires2fa: true }, 401);
+    }
+  }
+
+  // Reset rate limit counter on success
+  await limiter.fetch('https://limiter.internal/reset', { method: 'POST' });
 
   const token = generateToken();
   const tokenHash = await sha256Hex(token);
@@ -185,9 +237,18 @@ authRoutes.post('/login', async (c) => {
     id: generateId(),
     userId: user.id,
     tokenHash,
-    ip: c.req.header('CF-Connecting-IP') ?? null,
+    ip,
     userAgent: c.req.header('User-Agent') ?? null,
     expiresAt: now + 7 * 24 * 60 * 60 * 1000,
+  });
+
+  await logAuditEvent(db, {
+    siteId,
+    userId: user.id,
+    action: 'auth.login',
+    targetType: 'user',
+    targetId: user.id,
+    ip,
   });
 
   return c.json({

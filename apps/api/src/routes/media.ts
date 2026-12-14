@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from '@wpclone/cf';
 import { generateId } from '@wpclone/core';
 import { and, createDb, desc, eq, media } from '@wpclone/db';
+import { validateUploadBytes } from '@wpclone/security';
 import { requireCap, type AppVariables } from '../middleware/auth';
 
 export const mediaRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -51,9 +52,17 @@ mediaRoutes.post('/upload', async (c) => {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const r2Key = `${siteId}/${new Date().toISOString().slice(0, 7)}/${id}-${safeName}`;
 
-  await c.env.BUCKET.put(r2Key, await file.arrayBuffer(), {
+  const rawBuffer = await file.arrayBuffer();
+  const mimeType = file.type || 'application/octet-stream';
+  const guard = validateUploadBytes(rawBuffer, mimeType);
+  if (!guard.valid) {
+    return c.json({ error: guard.reason ?? 'Blocked file upload' }, 400);
+  }
+  const uploadBuffer = guard.sanitizedBuffer ?? rawBuffer;
+
+  await c.env.BUCKET.put(r2Key, uploadBuffer, {
     httpMetadata: {
-      contentType: file.type || 'application/octet-stream',
+      contentType: mimeType,
     },
   });
 

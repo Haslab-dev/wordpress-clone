@@ -341,3 +341,77 @@ export const redirects = sqliteTable(
     uniqueIndex('redirects_site_source_uidx').on(table.siteId, table.sourcePath),
   ],
 );
+
+// -----------------------------------------------------------------------------
+// 9. Security (Phase 3 — Wordfence Parity)
+// -----------------------------------------------------------------------------
+
+export const auditLogs = sqliteTable(
+  'audit_logs',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull().default(''),
+    targetId: text('target_id').notNull().default(''),
+    ipHash: text('ip_hash').notNull().default(''),
+    metadataJson: text('metadata_json').notNull().default('{}'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('audit_logs_site_created_idx').on(table.siteId, table.createdAt),
+    index('audit_logs_action_idx').on(table.action),
+  ],
+);
+
+export const ipRules = sqliteTable(
+  'ip_rules',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    ip: text('ip').notNull(),
+    ruleType: text('rule_type', { enum: ['block', 'allow'] })
+      .notNull()
+      .default('block'),
+    reason: text('reason').notNull().default(''),
+    expiresAt: integer('expires_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('ip_rules_site_ip_uidx').on(table.siteId, table.ip),
+  ],
+);
+
+// -----------------------------------------------------------------------------
+// 10. Mailer (Phase 3 — WP Mail SMTP Parity)
+// -----------------------------------------------------------------------------
+
+export const emailLogs = sqliteTable(
+  'email_logs',
+  {
+    id: text('id').primaryKey(),
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    toAddressesJson: text('to_addresses_json').notNull(),
+    subject: text('subject').notNull(),
+    provider: text('provider').notNull().default('console'),
+    status: text('status', { enum: ['queued', 'sent', 'failed'] })
+      .notNull()
+      .default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    errorMessage: text('error_message'),
+    payloadJson: text('payload_json').notNull().default('{}'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('email_logs_site_created_idx').on(table.siteId, table.createdAt),
+    index('email_logs_status_idx').on(table.status),
+  ],
+);

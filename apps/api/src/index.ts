@@ -6,23 +6,62 @@ import {
 } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { bumpCacheEpoch } from '@wpclone/cache';
 import type { BackupWorkflowParams, Env, MailQueueMessage } from '@wpclone/cf';
+import { hooks } from '@wpclone/core';
 import { and, contents, createDb, eq, lte, sites, sql } from '@wpclone/db';
+import { processEmailBatch } from '@wpclone/mailer';
+import { isIpBlocked } from '@wpclone/security';
 import { authMiddleware, type AppVariables } from './middleware/auth';
 import { authRoutes } from './routes/auth';
+import { cacheRoutes } from './routes/cache';
 import { commentRoutes } from './routes/comments';
 import { contentRoutes } from './routes/contents';
+import { mailerRoutes } from './routes/mailer';
 import { mediaRoutes } from './routes/media';
 import { menuRoutes } from './routes/menus';
+import { securityRoutes } from './routes/security';
 import { seoRoutes } from './routes/seo';
 import { settingsRoutes } from './routes/settings';
 import { taxonomyRoutes } from './routes/taxonomies';
 
 /**
- * Durable Object stub for rate limiting & brute-force protection (Wordfence parity).
+ * Durable Object for rate limiting & brute-force lockout (Wordfence parity).
  */
 export class RateLimiterDO extends DurableObject<Env> {
-  override async fetch(_request: Request): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/reset' && request.method === 'POST') {
+      await this.ctx.storage.delete('state');
+      return Response.json({ ok: true });
+    }
+
+    if (url.pathname === '/check' && request.method === 'POST') {
+      const body = (await request.json().catch(() => ({}))) as {
+        limit?: number;
+        windowMs?: number;
+      };
+      const limit = body.limit ?? 10;
+      const windowMs = body.windowMs ?? 900_000;
+      const now = Date.now();
+
+      const stored = (await this.ctx.storage.get<{ count: number; resetAt: number }>('state')) ?? {
+        count: 0,
+        resetAt: now + windowMs,
+      };
+
+      const state = now > stored.resetAt ? { count: 0, resetAt: now + windowMs } : stored;
+      state.count += 1;
+      await this.ctx.storage.put('state', state);
+
+      const allowed = state.count <= limit;
+      return Response.json({
+        allowed,
+        remaining: Math.max(0, limit - state.count),
+        retryAfterSec: allowed ? 0 : Math.ceil((state.resetAt - now) / 1000),
+      });
+    }
+
     return Response.json({ ok: true });
   }
 }
@@ -58,6 +97,15 @@ app.use(
   }),
 );
 app.use('*', authMiddleware);
+
+// Wordfence-style IP Blocklist check via KV
+app.use('/api/*', async (c, next) => {
+  const ip = c.req.header('CF-Connecting-IP');
+  if (ip && (await isIpBlocked(c.env.KV, c.get('siteId'), ip))) {
+    return c.json({ error: 'Access denied by IP firewall' }, 403);
+  }
+  await next();
+});
 
 app.get('/', (c) => {
   return c.json({
@@ -153,14 +201,25 @@ app.route('/api/menus', menuRoutes);
 app.route('/api/comments', commentRoutes);
 app.route('/api/settings', settingsRoutes);
 app.route('/api/seo', seoRoutes);
+app.route('/api/cache', cacheRoutes);
+app.route('/api/security', securityRoutes);
+app.route('/api/mailer', mailerRoutes);
 app.route('/', seoRoutes);
 
 export default {
-  fetch: app.fetch,
-  async queue(batch: MessageBatch<MailQueueMessage>, _env: Env): Promise<void> {
-    for (const message of batch.messages) {
-      message.ack();
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Register per-request auto-purge hook once
+    if (!hooks.hasAction('content:saved')) {
+      hooks.addAction('content:saved', async (record: { siteId?: string }) => {
+        if (record?.siteId) {
+          await bumpCacheEpoch(env.KV, record.siteId);
+        }
+      });
     }
+    return app.fetch(request, env, ctx);
+  },
+  async queue(batch: MessageBatch<MailQueueMessage>, env: Env): Promise<void> {
+    await processEmailBatch(batch, env);
   },
   async scheduled(
     _controller: ScheduledController,
