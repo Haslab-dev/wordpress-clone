@@ -1,5 +1,4 @@
-import type { Context, Next } from 'hono';
-import type { Env } from '../env';
+import type { AppContext, NextFn } from '../lib/kilat';
 import { hasCapability, sha256Hex, type Capability, type Role } from '../modules/core';
 import { and, createDb, eq, sessions, sites, users } from '../db';
 
@@ -11,30 +10,22 @@ export interface AuthUser {
   role: Role;
 }
 
-export interface AppVariables {
-  user: AuthUser | null;
-  siteId: string;
-}
-
-export type AppContext = Context<{ Bindings: Env; Variables: AppVariables }>;
-
-export async function resolveDefaultSiteId(env: Env): Promise<string> {
+export async function resolveDefaultSiteId(env: AppContext['env']): Promise<string> {
   const db = createDb(env.DB);
   const [site] = await db.select({ id: sites.id }).from(sites).limit(1);
   return site?.id ?? 'default-site';
 }
 
-export async function authMiddleware(c: AppContext, next: Next) {
+export async function authMiddleware(c: AppContext, next: NextFn): Promise<Response> {
   const siteId = await resolveDefaultSiteId(c.env);
-  c.set('siteId', siteId);
+  c.state.siteId = siteId;
 
   const authHeader = c.req.header('Authorization');
   const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
 
   if (!bearer) {
-    c.set('user', null);
-    await next();
-    return;
+    c.state.user = null;
+    return await next();
   }
 
   try {
@@ -59,25 +50,25 @@ export async function authMiddleware(c: AppContext, next: Next) {
 
     const row = rows[0];
     if (row && row.expiresAt > now && row.status === 'active') {
-      c.set('user', {
+      c.state.user = {
         id: row.userId,
         email: row.email,
         username: row.username,
         displayName: row.displayName,
         role: row.role as Role,
-      });
+      };
     } else {
-      c.set('user', null);
+      c.state.user = null;
     }
   } catch {
-    c.set('user', null);
+    c.state.user = null;
   }
 
-  await next();
+  return await next();
 }
 
 export function requireAuth(c: AppContext): AuthUser | Response {
-  const user = c.get('user');
+  const user = (c.state.user ?? null) as AuthUser | null;
   if (!user) {
     return c.json({ error: 'Authentication required' }, 401);
   }

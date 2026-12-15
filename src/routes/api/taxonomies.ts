@@ -1,13 +1,12 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId, slugify } from '../../modules/core';
 import { and, createDb, eq, taxonomies, terms } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const taxonomyRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const taxonomyRoutes = createRouter();
 
 taxonomyRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const taxList = await db.select().from(taxonomies).where(eq(taxonomies.siteId, siteId));
   const allTerms = await db.select().from(terms);
@@ -54,7 +53,7 @@ taxonomyRoutes.delete('/terms/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_categories');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   await db.delete(terms).where(and(eq(terms.id, id)));
   return c.json({ deleted: true });

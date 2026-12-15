@@ -1,14 +1,13 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId } from '../../modules/core';
 import { and, createDb, desc, eq, media } from '../../db';
 import { validateUploadBytes } from '../../modules/security';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const mediaRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const mediaRoutes = createRouter();
 
 mediaRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -47,7 +46,7 @@ mediaRoutes.post('/upload', async (c) => {
 
   const altText = String(formData.get('altText') ?? '');
   const caption = String(formData.get('caption') ?? '');
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const id = generateId();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const r2Key = `${siteId}/${new Date().toISOString().slice(0, 7)}/${id}-${safeName}`;
@@ -112,8 +111,8 @@ mediaRoutes.delete('/:id', async (c) => {
   const userOrRes = requireCap(c, 'upload_files');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [item] = await db

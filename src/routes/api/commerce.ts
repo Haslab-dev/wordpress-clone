@@ -1,5 +1,4 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import {
   calculateCartTotals,
   createGatewaySession,
@@ -23,17 +22,17 @@ import {
   sql,
 } from '../../db';
 import { enqueueEmail } from '../../modules/mailer';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap, type AuthUser } from '../../middleware/auth';
 
-export const commerceRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const commerceRoutes = createRouter();
 
 // -----------------------------------------------------------------------------
 // Products & Variants
 // -----------------------------------------------------------------------------
 
 commerceRoutes.get('/products', async (c) => {
-  const siteId = c.get('siteId');
-  const user = c.get('user');
+  const siteId = (c.state.siteId as string);
+  const user = (c.state.user as AuthUser | null);
   const db = createDb(c.env.DB);
 
   const conditions = [eq(products.siteId, siteId)];
@@ -56,8 +55,8 @@ commerceRoutes.get('/products', async (c) => {
 });
 
 commerceRoutes.get('/products/:slug', async (c) => {
-  const siteId = c.get('siteId');
-  const slug = c.req.param('slug');
+  const siteId = (c.state.siteId as string);
+  const slug = c.req.param('slug') ?? '';
   const db = createDb(c.env.DB);
 
   const [product] = await db
@@ -79,7 +78,7 @@ commerceRoutes.post('/products', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     name: string;
     slug?: string;
@@ -142,8 +141,8 @@ commerceRoutes.delete('/products/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   await db.delete(products).where(and(eq(products.id, id), eq(products.siteId, siteId)));
   return c.json({ deleted: true });
@@ -157,7 +156,7 @@ commerceRoutes.get('/coupons', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db.select().from(coupons).where(eq(coupons.siteId, siteId));
   return c.json({ items });
@@ -167,7 +166,7 @@ commerceRoutes.post('/coupons', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     code: string;
     discountType?: 'percent' | 'fixed';
@@ -200,7 +199,7 @@ commerceRoutes.delete('/coupons/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   await db.delete(coupons).where(eq(coupons.id, id));
   return c.json({ deleted: true });
@@ -254,14 +253,14 @@ async function computeCartResponse(
 }
 
 commerceRoutes.get('/cart', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const cartId = c.req.query('cartId') || 'guest';
   const db = createDb(c.env.DB);
   return c.json(await computeCartResponse(db, siteId, cartId));
 });
 
 commerceRoutes.post('/cart/items', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     cartId?: string;
     productId: string;
@@ -328,7 +327,7 @@ commerceRoutes.post('/cart/items', async (c) => {
     .values({
       id: cartId,
       siteId,
-      userId: c.get('user')?.id ?? null,
+      userId: (c.state.user as AuthUser | null)?.id ?? null,
       itemsJson: JSON.stringify(items),
       couponCode: existingCart?.couponCode ?? null,
       updatedAt: now,
@@ -342,7 +341,7 @@ commerceRoutes.post('/cart/items', async (c) => {
 });
 
 commerceRoutes.post('/cart/coupon', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ cartId: string; code: string }>();
   const db = createDb(c.env.DB);
   const code = body.code.trim().toUpperCase();
@@ -367,7 +366,7 @@ commerceRoutes.post('/cart/coupon', async (c) => {
 // -----------------------------------------------------------------------------
 
 commerceRoutes.post('/checkout', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     cartId: string;
     customerEmail: string;
@@ -406,7 +405,7 @@ commerceRoutes.post('/checkout', async (c) => {
     id: orderId,
     siteId,
     orderNumber,
-    userId: c.get('user')?.id ?? null,
+    userId: (c.state.user as AuthUser | null)?.id ?? null,
     customerEmail: body.customerEmail.trim().toLowerCase(),
     customerName: body.customerName.trim(),
     shippingAddressJson: JSON.stringify(body.shippingAddress ?? {}),
@@ -456,7 +455,7 @@ commerceRoutes.post('/checkout', async (c) => {
  * verifies signature, marks order completed, decrements stock, and queues email.
  */
 commerceRoutes.post('/webhooks/:gateway', async (c) => {
-  const gateway = c.req.param('gateway') as PaymentGateway;
+  const gateway = (c.req.param('gateway') ?? 'stripe') as PaymentGateway;
   const rawBody = await c.req.text();
   const signature =
     c.req.header('stripe-signature') ??
@@ -525,9 +524,9 @@ commerceRoutes.post('/webhooks/:gateway', async (c) => {
 });
 
 commerceRoutes.get('/orders', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const email = c.req.query('email')?.trim().toLowerCase();
-  const user = c.get('user');
+  const user = (c.state.user as AuthUser | null);
 
   if (!user && !email) {
     return c.json({ error: 'Authentication or email query required' }, 401);
@@ -551,7 +550,7 @@ commerceRoutes.patch('/orders/:id/status', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const body = await c.req.json<{
     status: 'pending' | 'processing' | 'completed' | 'cancelled' | 'refunded';
   }>();
@@ -565,8 +564,8 @@ commerceRoutes.patch('/orders/:id/status', async (c) => {
 });
 
 commerceRoutes.get('/downloads/:orderId/:productId', async (c) => {
-  const orderId = c.req.param('orderId');
-  const productId = c.req.param('productId');
+  const orderId = c.req.param('orderId') ?? '';
+  const productId = c.req.param('productId') ?? '';
   const db = createDb(c.env.DB);
 
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);

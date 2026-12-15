@@ -1,13 +1,12 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId, hashPassword, type Role } from '../../modules/core';
 import { and, createDb, eq, siteOptions, sites, users } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const settingsRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const settingsRoutes = createRouter();
 
 settingsRoutes.get('/options', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const rows = await db.select().from(siteOptions).where(eq(siteOptions.siteId, siteId));
   const options: Record<string, unknown> = {};
@@ -21,7 +20,7 @@ settingsRoutes.put('/options', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ options: Record<string, unknown> }>();
   const db = createDb(c.env.DB);
 
@@ -105,7 +104,7 @@ settingsRoutes.patch('/users/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_users');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const body = await c.req.json<{ role?: Role; status?: 'active' | 'inactive' | 'locked' }>();
   const db = createDb(c.env.DB);
 

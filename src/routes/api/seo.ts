@@ -1,11 +1,10 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId } from '../../modules/core';
 import { and, contents, createDb, desc, eq, redirects } from '../../db';
 import { analyzeSeo, generateRobotsTxt, generateSitemapXml } from '../../modules/seo';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const seoRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const seoRoutes = createRouter();
 
 seoRoutes.post('/analyze', async (c) => {
   const body = await c.req.json<{
@@ -28,7 +27,7 @@ seoRoutes.post('/analyze', async (c) => {
 });
 
 seoRoutes.get('/redirects', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -40,7 +39,7 @@ seoRoutes.get('/redirects', async (c) => {
 });
 
 seoRoutes.get('/redirect-lookup', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const path = c.req.query('path');
   if (!path) return c.json({ match: null });
 
@@ -67,7 +66,7 @@ seoRoutes.post('/redirects', async (c) => {
   const userOrRes = requireCap(c, 'manage_redirects');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     sourcePath: string;
     targetUrl: string;
@@ -111,8 +110,8 @@ seoRoutes.delete('/redirects/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_redirects');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [existing] = await db
@@ -130,7 +129,7 @@ seoRoutes.delete('/redirects/:id', async (c) => {
 });
 
 seoRoutes.get('/sitemap.xml', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const siteUrl = (c.env.SITE_URL || 'http://localhost:4321').replace(/\/$/, '');
   const db = createDb(c.env.DB);
 

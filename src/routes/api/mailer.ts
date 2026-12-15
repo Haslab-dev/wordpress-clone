@@ -1,16 +1,15 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { createDb, desc, emailLogs, eq, siteOptions } from '../../db';
 import { enqueueEmail, getMailConfig, type MailProviderConfig } from '../../modules/mailer';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const mailerRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const mailerRoutes = createRouter();
 
 mailerRoutes.get('/logs', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -26,7 +25,7 @@ mailerRoutes.get('/config', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const config = await getMailConfig(db, siteId);
   return c.json({
@@ -41,7 +40,7 @@ mailerRoutes.put('/config', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<MailProviderConfig>();
   const db = createDb(c.env.DB);
   const existing = await getMailConfig(db, siteId);
@@ -74,7 +73,7 @@ mailerRoutes.post('/test', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ to: string; subject?: string }>();
   if (!body.to?.trim()) {
     return c.json({ error: 'to email is required' }, 400);

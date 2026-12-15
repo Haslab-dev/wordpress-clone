@@ -1,5 +1,4 @@
-import { raw } from 'hono/html';
-import type { Child } from 'hono/jsx';
+import { raw, type Child } from 'kilatjs/jsx';
 import type { SeoMetaOutput } from '../modules/seo';
 
 export interface MenuItem {

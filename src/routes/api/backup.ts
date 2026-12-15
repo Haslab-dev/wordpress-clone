@@ -1,17 +1,16 @@
-import { Hono } from 'hono';
+import { createRouter } from '../../lib/kilat';
 import { restoreSiteBackup, runSiteBackup } from '../../modules/backup';
-import type { Env } from '../../env';
 import { generateId } from '../../modules/core';
 import { and, backups, createDb, desc, eq } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const backupRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const backupRoutes = createRouter();
 
 backupRoutes.get('/list', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -27,7 +26,7 @@ backupRoutes.post('/trigger', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const backupId = generateId();
   const sync = c.req.query('sync') !== 'false';
 
@@ -52,8 +51,8 @@ backupRoutes.get('/:id/download', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [bk] = await db
@@ -78,7 +77,7 @@ backupRoutes.post('/:id/restore', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const result = await restoreSiteBackup(c.env, id);
   return c.json({ ok: true, ...result });
 });
@@ -87,8 +86,8 @@ backupRoutes.delete('/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [bk] = await db

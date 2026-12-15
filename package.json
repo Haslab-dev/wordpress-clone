@@ -18,7 +18,8 @@
     "build:go": "bun run build:admin && bun run build:web && cd adapters/go && go build -o ../../dist/wpclone-go .",
     "dev:go": "bun run build:go && WPCLONE_PUBLIC_DIR=./public WPCLONE_MIGRATIONS_DIR=./src/db/migrations ./dist/wpclone-go",
     "build:rust": "bun run build:admin && bun run build:web && cd adapters/rust && cargo build --release",
-    "dev:rust": "bun run build:rust && WPCLONE_PUBLIC_DIR=./public WPCLONE_MIGRATIONS_DIR=./src/db/migrations ./adapters/rust/target/release/wpclone-rust"
+    "dev:rust": "bun run build:rust && WPCLONE_PUBLIC_DIR=./public WPCLONE_MIGRATIONS_DIR=./src/db/migrations ./adapters/rust/target/release/wpclone-rust",
+    "dev:bun": "bun run build:admin && bun run build:web && bun run adapters/bun/index.ts"
   },
   "dependencies": {
     "@puckeditor/core": "^0.24.3",
@@ -34,7 +35,7 @@
     "@tiptap/starter-kit": "^2.11.5",
     "alpinejs": "^3.14.8",
     "drizzle-orm": "^0.39.3",
-    "hono": "^4.7.0",
+    "kilatjs": "^0.2.2",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

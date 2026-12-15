@@ -1,19 +1,18 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import {
   exportMigrationBundle,
   importMigrationBundle,
   importWxrXml,
 } from '../../modules/migration';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const migrationRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const migrationRoutes = createRouter();
 
 migrationRoutes.post('/export', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const { r2Key, buffer } = await exportMigrationBundle(c.env, siteId);
 
   if (c.req.query('download') === 'true') {
@@ -36,7 +35,7 @@ migrationRoutes.post('/import', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const fd = await c.req.formData();
   const rawFile = fd.get('file') as unknown;
   const sourceDomain = String(fd.get('sourceDomain') ?? '');
@@ -65,7 +64,7 @@ migrationRoutes.post('/wxr-import', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ xml: string }>();
   if (!body.xml?.trim()) {
     return c.json({ error: 'xml is required' }, 400);

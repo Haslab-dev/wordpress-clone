@@ -1,5 +1,4 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId } from '../../modules/core';
 import { and, auditLogs, createDb, desc, eq, ipRules, users } from '../../db';
 import {
@@ -10,15 +9,15 @@ import {
   setIpBlock,
   verifyTotpCode,
 } from '../../modules/security';
-import { requireAuth, requireCap, type AppVariables } from '../../middleware/auth';
+import { requireAuth, requireCap } from '../../middleware/auth';
 
-export const securityRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const securityRoutes = createRouter();
 
 securityRoutes.get('/audit-logs', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -34,7 +33,7 @@ securityRoutes.get('/ip-rules', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -49,7 +48,7 @@ securityRoutes.post('/ip-rules', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ ip: string; ruleType?: 'block' | 'allow'; reason?: string }>();
   if (!body.ip?.trim()) return c.json({ error: 'ip is required' }, 400);
 
@@ -96,8 +95,8 @@ securityRoutes.delete('/ip-rules/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [existing] = await db
@@ -139,7 +138,7 @@ securityRoutes.post('/2fa/enable', async (c) => {
   const db = createDb(c.env.DB);
   await db.update(users).set({ totpSecret: body.secret }).where(eq(users.id, userOrRes.id));
   await logAuditEvent(db, {
-    siteId: c.get('siteId'),
+    siteId: (c.state.siteId as string),
     userId: userOrRes.id,
     action: 'security.2fa_enabled',
     targetType: 'user',

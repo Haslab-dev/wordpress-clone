@@ -1,4 +1,4 @@
-package auth
+package crypto
 
 import (
 	"crypto/rand"
@@ -24,7 +24,7 @@ func HashPassword(password string) (string, error) {
 	return fmt.Sprintf("pbkdf2$%d$%s$%s", pbkdf2Iterations, hex.EncodeToString(salt), hex.EncodeToString(dk)), nil
 }
 
-func VerifyPassword(password string, stored string) bool {
+func VerifyPassword(password, stored string) bool {
 	parts := strings.Split(stored, "$")
 	if len(parts) != 4 || parts[0] != "pbkdf2" {
 		return false
@@ -56,9 +56,11 @@ func GenerateToken(nBytes int) string {
 	return hex.EncodeToString(b)
 }
 
-var nonAlnumRe = regexp.MustCompile(`[^a-z0-9\s-]`)
-var spaceRe = regexp.MustCompile(`\s+`)
-var dashRe = regexp.MustCompile(`-+`)
+var (
+	nonAlnumRe = regexp.MustCompile(`[^a-z0-9\s-]`)
+	spaceRe    = regexp.MustCompile(`\s+`)
+	dashRe     = regexp.MustCompile(`-+`)
+)
 
 func Slugify(input string) string {
 	s := strings.ToLower(strings.TrimSpace(input))

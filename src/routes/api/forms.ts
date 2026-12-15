@@ -1,5 +1,4 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId, sha256Hex, slugify } from '../../modules/core';
 import { and, createDb, desc, eq, forms, formSubmissions } from '../../db';
 import {
@@ -10,12 +9,12 @@ import {
 } from '../../modules/forms';
 import { enqueueEmail } from '../../modules/mailer';
 import { validateUploadBytes, verifyTurnstile } from '../../modules/security';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const formRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const formRoutes = createRouter();
 
 formRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -33,8 +32,8 @@ formRoutes.get('/', async (c) => {
 });
 
 formRoutes.get('/:idOrSlug', async (c) => {
-  const siteId = c.get('siteId');
-  const key = c.req.param('idOrSlug');
+  const siteId = (c.state.siteId as string);
+  const key = c.req.param('idOrSlug') ?? '';
   const db = createDb(c.env.DB);
 
   const [form] = await db
@@ -68,7 +67,7 @@ formRoutes.post('/', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{
     title: string;
     slug?: string;
@@ -109,8 +108,8 @@ formRoutes.patch('/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const body = await c.req.json<{
     title?: string;
     fields?: FormField[];
@@ -141,8 +140,8 @@ formRoutes.delete('/:id', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   await db.delete(forms).where(and(eq(forms.id, id), eq(forms.siteId, siteId)));
   return c.json({ deleted: true });
@@ -152,8 +151,8 @@ formRoutes.delete('/:id', async (c) => {
  * Public form submission endpoint (supports JSON & multipart/form-data with R2 uploads).
  */
 formRoutes.post('/:slug/submit', async (c) => {
-  const siteId = c.get('siteId');
-  const slug = c.req.param('slug');
+  const siteId = (c.state.siteId as string);
+  const slug = c.req.param('slug') ?? '';
   const ip = c.req.header('CF-Connecting-IP') ?? '127.0.0.1';
 
   // Rate limit via Durable Object (max 20 submissions / 10 min per IP)
@@ -281,7 +280,7 @@ formRoutes.post('/:slug/submit', async (c) => {
 
   // Optional Webhook
   if (form.webhookUrl.trim()) {
-    c.executionCtx.waitUntil(
+    c.executionCtx?.waitUntil(
       fetch(form.webhookUrl.trim(), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -317,7 +316,7 @@ formRoutes.get('/:id/submissions', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -333,8 +332,8 @@ formRoutes.get('/:id/submissions.csv', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [form] = await db

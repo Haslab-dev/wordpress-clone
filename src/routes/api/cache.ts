@@ -1,14 +1,13 @@
-import { Hono } from 'hono';
+import { createRouter } from '../../lib/kilat';
 import { bumpCacheEpoch, getCacheEpoch, purgeEdgeUrls } from '../../modules/cache';
-import type { Env } from '../../env';
 import { createDb } from '../../db';
 import { logAuditEvent } from '../../modules/security';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const cacheRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const cacheRoutes = createRouter();
 
 cacheRoutes.get('/status', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const epoch = await getCacheEpoch(c.env.KV, siteId);
   const lastPurge = await c.env.KV.get(`cache:last_purge:${siteId}`);
   return c.json({
@@ -21,7 +20,7 @@ cacheRoutes.post('/purge', async (c) => {
   const userOrRes = requireCap(c, 'manage_options');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const body = await c.req.json<{ urls?: string[] }>().catch(() => ({} as { urls?: string[] }));
 
   let purgedUrls: string[] = [];

@@ -1,14 +1,13 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId, hasCapability, sha256Hex } from '../../modules/core';
 import { and, comments, createDb, desc, eq } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap, type AuthUser } from '../../middleware/auth';
 
-export const commentRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const commentRoutes = createRouter();
 
 commentRoutes.get('/', async (c) => {
   const contentId = c.req.query('contentId');
-  const user = c.get('user');
+  const user = (c.state.user as AuthUser | null);
   const db = createDb(c.env.DB);
 
   const conditions = [];
@@ -40,7 +39,7 @@ commentRoutes.post('/', async (c) => {
     return c.json({ error: 'contentId, authorName, authorEmail, and body are required' }, 400);
   }
 
-  const user = c.get('user');
+  const user = (c.state.user as AuthUser | null);
   const ip = c.req.header('CF-Connecting-IP') ?? '127.0.0.1';
   const ipHash = await sha256Hex(ip);
   const db = createDb(c.env.DB);
@@ -68,7 +67,7 @@ commentRoutes.patch('/:id', async (c) => {
   const userOrRes = requireCap(c, 'moderate_comments');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const body = await c.req.json<{ status: 'approved' | 'pending' | 'spam' | 'trash' }>();
   const db = createDb(c.env.DB);
 

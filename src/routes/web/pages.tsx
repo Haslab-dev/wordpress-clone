@@ -1,6 +1,5 @@
-import { Hono } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
-import { raw } from 'hono/html';
+import { raw } from 'kilatjs/jsx';
+import { createRouter, getCookie, renderHtml, setCookie } from '../../lib/kilat';
 import {
   and,
   carts,
@@ -23,7 +22,6 @@ import {
   sql,
 } from '../../db';
 import type { Env } from '../../env';
-import type { AppVariables } from '../../middleware/auth';
 import { renderBuilderToHtml } from '../../modules/builder';
 import {
   calculateCartTotals,
@@ -45,7 +43,7 @@ import {
 } from '../../modules/seo';
 import { Layout } from '../../views/Layout';
 
-export const webRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const webRoutes = createRouter();
 
 async function loadSiteContext(env: Env, siteId: string) {
   const db = createDb(env.DB);
@@ -73,7 +71,7 @@ async function loadSiteContext(env: Env, siteId: string) {
 // -----------------------------------------------------------------------------
 
 webRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = c.state.siteId as string;
   const q = c.req.query('q')?.trim() ?? '';
   const db = createDb(c.env.DB);
   const ctx = await loadSiteContext(c.env, siteId);
@@ -84,7 +82,7 @@ webRoutes.get('/', async (c) => {
       .replace(/[^\w\s-]/g, ' ')
       .trim()
       .split(/\s+/)
-      .map((w) => `"${w}"*`)
+      .map((w: string) => `"${w}"*`)
       .join(' ');
     if (ftsQuery) {
       posts = (await db.all(sql`
@@ -111,7 +109,7 @@ webRoutes.get('/', async (c) => {
     canonicalUrl: origin,
   });
 
-  return c.html(
+  return renderHtml(c, 
     <Layout
       seo={seo}
       siteName={ctx.siteName}
@@ -165,7 +163,7 @@ webRoutes.get('/', async (c) => {
 // -----------------------------------------------------------------------------
 
 webRoutes.get('/shop', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = c.state.siteId as string;
   const db = createDb(c.env.DB);
   const ctx = await loadSiteContext(c.env, siteId);
   const items = await db
@@ -175,7 +173,7 @@ webRoutes.get('/shop', async (c) => {
     .orderBy(desc(products.createdAt));
 
   const seo = buildSeoMeta({ title: 'Shop', siteName: ctx.siteName });
-  return c.html(
+  return renderHtml(c, 
     <Layout seo={seo} siteName={ctx.siteName} themeId={ctx.themeId} menuItems={ctx.menuItems}>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
         <h1 style="margin:0;">Shop</h1>
@@ -214,8 +212,8 @@ webRoutes.get('/shop', async (c) => {
 });
 
 webRoutes.all('/product/:slug', async (c) => {
-  const siteId = c.get('siteId');
-  const slug = c.req.param('slug');
+  const siteId = c.state.siteId as string;
+  const slug = c.req.param('slug') ?? '';
   const db = createDb(c.env.DB);
   const [product] = await db
     .select()
@@ -283,7 +281,7 @@ webRoutes.all('/product/:slug', async (c) => {
   });
 
   if (!product) c.status(404);
-  return c.html(
+  return renderHtml(c, 
     <Layout
       seo={seo}
       siteName={ctx.siteName}
@@ -393,7 +391,7 @@ webRoutes.all('/product/:slug', async (c) => {
 });
 
 webRoutes.all('/cart', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = c.state.siteId as string;
   const cartId = getCookie(c, 'wpc_cart_id') ?? 'guest';
   const db = createDb(c.env.DB);
   let notice = '';
@@ -496,7 +494,7 @@ webRoutes.all('/cart', async (c) => {
   const totals = calculateCartTotals(items, couponSpec, 10, items.length > 0 ? 500 : 0);
   const seo = buildSeoMeta({ title: 'Cart & Checkout', siteName: ctx.siteName, robots: 'noindex,nofollow' });
 
-  return c.html(
+  return renderHtml(c, 
     <Layout seo={seo} siteName={ctx.siteName} themeId={ctx.themeId} menuItems={ctx.menuItems}>
       <h1>Cart & Checkout</h1>
       {notice && <p style="padding:0.75rem;border-radius:8px;background:#fef3c7;color:#92400e;">{notice}</p>}
@@ -559,7 +557,7 @@ webRoutes.all('/cart', async (c) => {
 });
 
 webRoutes.get('/my-account', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = c.state.siteId as string;
   const email = c.req.query('email')?.trim().toLowerCase() ?? '';
   const orderHighlight = c.req.query('order') ?? '';
   const db = createDb(c.env.DB);
@@ -574,7 +572,7 @@ webRoutes.get('/my-account', async (c) => {
     : [];
 
   const seo = buildSeoMeta({ title: 'My Account', siteName: ctx.siteName, robots: 'noindex,nofollow' });
-  return c.html(
+  return renderHtml(c, 
     <Layout seo={seo} siteName={ctx.siteName} themeId={ctx.themeId} menuItems={ctx.menuItems}>
       <h1>My Account — Orders</h1>
       {orderHighlight && (
@@ -611,7 +609,7 @@ webRoutes.get('/my-account', async (c) => {
 // -----------------------------------------------------------------------------
 
 webRoutes.all('/*', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = c.state.siteId as string;
   const url = new URL(c.req.url);
   const rawPath = url.pathname;
   const db = createDb(c.env.DB);
@@ -670,7 +668,7 @@ webRoutes.all('/*', async (c) => {
   if (!item) {
     c.status(404);
     const seo404 = buildSeoMeta({ title: 'Page Not Found', siteName: ctx.siteName, robots: 'noindex,nofollow' });
-    return c.html(
+    return renderHtml(c, 
       <Layout seo={seo404} siteName={ctx.siteName} themeId={ctx.themeId} menuItems={ctx.menuItems}>
         <div style="padding:3rem 0;text-align:center;">
           <h1 style="font-size:2.5rem;margin-bottom:0.5rem;">404 — Not Found</h1>
@@ -748,7 +746,7 @@ webRoutes.all('/*', async (c) => {
     twitterCard: seoRow?.twitterCard,
   });
 
-  return c.html(
+  return renderHtml(c, 
     <Layout
       seo={seo}
       siteName={ctx.siteName}

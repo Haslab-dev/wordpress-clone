@@ -1,4 +1,4 @@
-package db
+package sqlite
 
 import (
 	"database/sql"
@@ -11,7 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-func OpenAndMigrate(dbPath string, migrationsDir string) (*sql.DB, error) {
+func OpenAndMigrate(dbPath, migrationsDir string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 		return nil, err
 	}

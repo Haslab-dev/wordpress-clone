@@ -1,13 +1,12 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import { generateId, type MenuItemNode } from '../../modules/core';
 import { and, createDb, eq, menus } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap } from '../../middleware/auth';
 
-export const menuRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const menuRoutes = createRouter();
 
 menuRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const items = await db.select().from(menus).where(eq(menus.siteId, siteId));
   return c.json({
@@ -19,8 +18,8 @@ menuRoutes.get('/', async (c) => {
 });
 
 menuRoutes.get('/:location', async (c) => {
-  const siteId = c.get('siteId');
-  const location = c.req.param('location');
+  const siteId = (c.state.siteId as string);
+  const location = c.req.param('location') ?? '';
   const cacheKey = `menu:${siteId}:${location}`;
 
   const cached = await c.env.KV.get(cacheKey);
@@ -45,8 +44,8 @@ menuRoutes.put('/:location', async (c) => {
   const userOrRes = requireCap(c, 'manage_menus');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const location = c.req.param('location');
+  const siteId = (c.state.siteId as string);
+  const location = c.req.param('location') ?? '';
   const body = await c.req.json<{ name?: string; items: MenuItemNode[] }>();
   const itemsJson = JSON.stringify(body.items ?? []);
   const db = createDb(c.env.DB);

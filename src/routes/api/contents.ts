@@ -1,5 +1,4 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
 import {
   generateId,
   hasCapability,
@@ -21,16 +20,16 @@ import {
   sql,
   terms,
 } from '../../db';
-import { requireCap, type AppVariables } from '../../middleware/auth';
+import { requireCap, type AuthUser } from '../../middleware/auth';
 
-export const contentRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const contentRoutes = createRouter();
 
 /**
  * List contents with optional type, status, and FTS5 search (`q`).
  */
 contentRoutes.get('/', async (c) => {
-  const siteId = c.get('siteId');
-  const user = c.get('user');
+  const siteId = (c.state.siteId as string);
+  const user = (c.state.user as AuthUser | null);
   const type = c.req.query('type');
   const status = c.req.query('status') as ContentStatus | undefined;
   const q = c.req.query('q')?.trim();
@@ -47,7 +46,7 @@ contentRoutes.get('/', async (c) => {
       .replace(/[^\w\s-]/g, ' ')
       .trim()
       .split(/\s+/)
-      .map((w) => `"${w}"*`)
+      .map((w: string) => `"${w}"*`)
       .join(' ');
 
     if (ftsQuery) {
@@ -85,10 +84,10 @@ contentRoutes.get('/', async (c) => {
  * Public fetch by slug (returns content + seo_meta + terms).
  */
 contentRoutes.get('/by-slug/:slug', async (c) => {
-  const siteId = c.get('siteId');
-  const slug = c.req.param('slug');
+  const siteId = (c.state.siteId as string);
+  const slug = c.req.param('slug') ?? '';
   const type = c.req.query('type');
-  const user = c.get('user');
+  const user = (c.state.user as AuthUser | null);
 
   const db = createDb(c.env.DB);
   const conditions = [eq(contents.siteId, siteId), eq(contents.slug, slug)];
@@ -114,8 +113,8 @@ contentRoutes.get('/by-slug/:slug', async (c) => {
 });
 
 contentRoutes.get('/:id', async (c) => {
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [item] = await db
@@ -182,7 +181,7 @@ contentRoutes.post('/', async (c) => {
     status = 'pending';
   }
 
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
   const db = createDb(c.env.DB);
   const now = Date.now();
   const id = generateId();
@@ -262,8 +261,8 @@ contentRoutes.patch('/:id', async (c) => {
   const userOrRes = requireCap(c, 'edit_posts');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
 
   const [existing] = await db
@@ -396,8 +395,8 @@ contentRoutes.delete('/:id', async (c) => {
   const userOrRes = requireCap(c, 'delete_posts');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const siteId = c.get('siteId');
-  const id = c.req.param('id');
+  const siteId = (c.state.siteId as string);
+  const id = c.req.param('id') ?? '';
   const force = c.req.query('force') === 'true';
   const db = createDb(c.env.DB);
 
@@ -431,7 +430,7 @@ contentRoutes.get('/:id/revisions', async (c) => {
   const userOrRes = requireCap(c, 'edit_posts');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const db = createDb(c.env.DB);
   const items = await db
     .select()
@@ -447,8 +446,8 @@ contentRoutes.post('/:id/restore/:revId', async (c) => {
   const userOrRes = requireCap(c, 'edit_posts');
   if (userOrRes instanceof Response) return userOrRes;
 
-  const id = c.req.param('id');
-  const revId = c.req.param('revId');
+  const id = c.req.param('id') ?? '';
+  const revId = c.req.param('revId') ?? '';
   const db = createDb(c.env.DB);
 
   const [rev] = await db

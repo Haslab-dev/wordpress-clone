@@ -4,11 +4,10 @@ import {
   type WorkflowEvent,
   type WorkflowStep,
 } from 'cloudflare:workers';
-import { Hono } from 'hono';
-import { cors } from 'hono/cors';
+import KilatJS, { cors } from 'kilatjs/edge';
 import { and, contents, createDb, eq, lte, sites, sql } from './db';
 import type { BackupWorkflowParams, Env, MailQueueMessage } from './env';
-import { authMiddleware, type AppVariables } from './middleware/auth';
+import { authMiddleware } from './middleware/auth';
 import { runSiteBackup } from './modules/backup';
 import {
   bumpCacheEpoch,
@@ -93,7 +92,7 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupWorkflowParams
   }
 }
 
-const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+const app = new KilatJS<Env>();
 
 app.onError((err, c) => {
   return c.json(
@@ -108,8 +107,8 @@ app.use(
   '/api/*',
   cors({
     origin: '*',
-    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
 app.use('*', authMiddleware);
@@ -117,41 +116,39 @@ app.use('*', authMiddleware);
 // Wordfence-style IP Blocklist check via KV
 app.use('/api/*', async (c, next) => {
   const ip = c.req.header('CF-Connecting-IP');
-  if (ip && (await isIpBlocked(c.env.KV, c.get('siteId'), ip))) {
+  if (ip && (await isIpBlocked(c.env.KV, c.state.siteId as string, ip))) {
     return c.json({ error: 'Access denied by IP firewall' }, 403);
   }
-  await next();
+  return await next();
 });
 
 // Edge Full-Page Cache middleware for public SSR routes
 app.use('*', async (c, next) => {
-  const url = new URL(c.req.url);
+  const url = new URL(c.request.url);
   if (
     url.pathname === '/sitemap.xml' ||
     url.pathname === '/robots.txt' ||
-    shouldBypassCache(c.req.raw, url)
+    shouldBypassCache(c.request, url)
   ) {
-    await next();
-    const headers = new Headers(c.res.headers);
+    const res = await next();
+    const headers = new Headers(res.headers);
     headers.set('X-WPClone-Cache', 'BYPASS');
-    c.res = new Response(c.res.body, {
-      status: c.res.status,
-      statusText: c.res.statusText,
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
       headers,
     });
-    return;
   }
 
-  const epoch = await getCacheEpoch(c.env.KV, c.get('siteId'));
+  const epoch = await getCacheEpoch(c.env.KV, c.state.siteId as string);
   const cacheKeyUrl = `${url.origin}${url.pathname}${url.search}${url.search ? '&' : '?'}_wpc_v=${epoch}`;
   const cached = await matchEdgeCache(cacheKeyUrl);
   if (cached) {
-    c.res = cached;
-    return;
+    return cached;
   }
 
-  await next();
-  c.res = await putEdgeCache(cacheKeyUrl, c.res, 300);
+  const res = await next();
+  return await putEdgeCache(cacheKeyUrl, res, 300);
 });
 
 app.get('/api/health', async (c) => {
@@ -205,8 +202,8 @@ app.get('/api/site', async (c) => {
 
 // Public SolidJS Islands assets served via Workers Static Assets
 app.get('/web-assets/*', async (c) => {
-  if (!c.env.ASSETS) return c.notFound();
-  return c.env.ASSETS.fetch(c.req.raw);
+  if (!c.env.ASSETS) return c.text('Not Found', 404);
+  return c.env.ASSETS.fetch(c.request);
 });
 
 // Admin SPA served via Cloudflare Workers Static Assets
@@ -215,10 +212,10 @@ app.get('/admin/*', async (c) => {
   if (!c.env.ASSETS) {
     return c.text('Admin assets not built. Run: bun run build:admin', 503);
   }
-  const res = await c.env.ASSETS.fetch(c.req.raw);
+  const res = await c.env.ASSETS.fetch(c.request);
   if (res.status !== 404) return res;
-  const fallbackUrl = new URL('/admin/index.html', c.req.url);
-  return c.env.ASSETS.fetch(new Request(fallbackUrl, c.req.raw));
+  const fallbackUrl = new URL('/admin/index.html', c.request.url);
+  return c.env.ASSETS.fetch(new Request(fallbackUrl, c.request));
 });
 
 // API & SEO Routes

@@ -1,5 +1,5 @@
-import { Hono } from 'hono';
-import type { Env } from '../../env';
+import { createRouter } from '../../lib/kilat';
+import type { AuthUser } from '../../middleware/auth';
 import {
   generateId,
   generateToken,
@@ -22,9 +22,8 @@ import {
   terms,
   users,
 } from '../../db';
-import type { AppVariables } from '../../middleware/auth';
 
-export const authRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const authRoutes = createRouter();
 
 /**
  * One-time initial setup: creates default site, admin user, taxonomies, menu, and sample content.
@@ -170,7 +169,7 @@ authRoutes.post('/login', async (c) => {
   }
 
   const ip = c.req.header('CF-Connecting-IP') ?? '127.0.0.1';
-  const siteId = c.get('siteId');
+  const siteId = (c.state.siteId as string);
 
   // 1. Turnstile verification
   const turnstile = await verifyTurnstile(body.turnstileToken, c.env.TURNSTILE_SECRET, ip);
@@ -275,7 +274,7 @@ authRoutes.post('/logout', async (c) => {
 });
 
 authRoutes.get('/me', (c) => {
-  const user = c.get('user');
+  const user = (c.state.user as AuthUser | null);
   if (!user) return c.json({ error: 'Unauthorized' }, 401);
   return c.json({
     ...user,
